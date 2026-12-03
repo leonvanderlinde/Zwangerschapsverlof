@@ -80,7 +80,7 @@
 
     if (difference > 0.0001) {
       status.className = 'unplanned-hours warning';
-      status.textContent = `Let op: nog ${formatHours(difference)} uur niet gepland. Controleer eventueel uitgesloten dagen.`;
+      status.textContent = `Let op: nog ${formatHours(difference)} uur niet gepland. Controleer eventueel dagen zonder verlofuren.`;
     } else if (difference < -0.0001) {
       status.className = 'unplanned-hours warning';
       status.textContent = `Let op: je hebt ${formatHours(-difference)} uur meer gepland dan in de oorspronkelijke planning.`;
@@ -106,6 +106,104 @@
     updateUnplannedStatus();
   }
 
+  function renderCompactPlan(rows) {
+    currentPlanRows = rows;
+    const body = document.querySelector('#plan-rows');
+    const head = document.querySelector('#plan-head');
+    body.replaceChildren();
+    head.replaceChildren();
+
+    const weekHeading = document.createElement('th');
+    weekHeading.scope = 'col';
+    weekHeading.textContent = 'Week';
+    head.append(weekHeading);
+
+    const roster = getRoster();
+    const weekdays = [1, 2, 3, 4, 5, 6, 0];
+    weekdays.forEach((weekday) => {
+      const heading = document.createElement('th');
+      heading.scope = 'col';
+      const dayName = document.createElement('span');
+      dayName.className = 'planner-day-name';
+      dayName.textContent = DAY_NAMES[weekday];
+      const rosterHours = document.createElement('span');
+      rosterHours.className = 'planner-roster-hours';
+      rosterHours.textContent = `${formatHours(roster[weekday] || 0)}u`;
+      heading.append(dayName, rosterHours);
+      head.append(heading);
+    });
+
+    document.querySelector('#planner-empty').hidden = rows.length > 0;
+    if (!rows.length) {
+      updateSummary();
+      return;
+    }
+
+    const byDate = new Map(rows.map((row) => [inputValue(row.date), row]));
+    const first = rows[0].date;
+    const last = rows[rows.length - 1].date;
+    let weekStart = addDays(first, -((first.getUTCDay() + 6) % 7));
+
+    while (weekStart <= last) {
+      const tr = document.createElement('tr');
+      const weekCell = document.createElement('th');
+      weekCell.scope = 'row';
+      weekCell.className = 'week-label';
+      weekCell.textContent = formatDate(weekStart, { day: 'numeric', month: 'short' });
+      tr.append(weekCell);
+
+      for (let weekday = 1; weekday <= 7; weekday += 1) {
+        const date = addDays(weekStart, weekday - 1);
+        const row = byDate.get(inputValue(date));
+        const cell = document.createElement('td');
+        if (!row) {
+          cell.className = 'day-cell off-day';
+          const dateLabel = document.createElement('span');
+          dateLabel.className = 'day-date';
+          dateLabel.textContent = String(date.getUTCDate());
+          const offLabel = document.createElement('span');
+          offLabel.className = 'off-label';
+          offLabel.textContent = '—';
+          cell.append(dateLabel, offLabel);
+        } else {
+          cell.className = `day-cell${row.period === 'spread' ? ' spread-row' : ''}`;
+          const dateLabel = document.createElement('span');
+          dateLabel.className = 'day-date';
+          dateLabel.textContent = String(date.getUTCDate());
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.inputMode = 'decimal';
+          input.className = 'plan-hours';
+          input.value = row.leaveHours > 0 ? formatHours(row.leaveHours) : '';
+          input.placeholder = '—';
+          input.setAttribute('aria-label', `Verlofuren ${formatDate(date)} (0 tot ${formatHours(row.shiftHours)} uur)`);
+          input.addEventListener('change', () => {
+            const raw = input.value.trim().replace(',', '.');
+            const parsed = raw === '' ? 0 : Number(raw);
+            if (!Number.isFinite(parsed) || parsed < 0 || parsed > row.shiftHours) {
+              input.setCustomValidity(`Vul 0 tot ${formatHours(row.shiftHours)} uur in.`);
+              input.reportValidity();
+              input.value = row.leaveHours > 0 ? formatHours(row.leaveHours) : '';
+              return;
+            }
+            input.setCustomValidity('');
+            row.leaveHours = parsed;
+            row.savedHours = parsed;
+            row.excluded = false;
+            input.value = parsed === 0 ? '' : formatHours(parsed);
+            updateSummary();
+            updateUnplannedStatus();
+          });
+          cell.append(dateLabel, input);
+        }
+        tr.append(cell);
+      }
+      body.append(tr);
+      weekStart = addDays(weekStart, 7);
+    }
+    updateSummary();
+  }
+
   function initialise() {
     const style = document.createElement('style');
     style.textContent = `
@@ -113,8 +211,28 @@
       .unplanned-hours { margin: 0 0 11px; padding: 9px 12px; border-radius: 7px; font-size: .85rem; }
       .unplanned-hours.warning { border: 1px solid #e2c16d; background: #fff9e8; color: #76560b; }
       .unplanned-hours.complete { border: 1px solid #bcdcca; background: #edf6ec; color: #1d6226; }
+      .week-table thead th .planner-day-name, .week-table thead th .planner-roster-hours { display: block; }
+      .week-table thead th .planner-roster-hours { margin-top: 2px; color: #647573; font-size: .65rem; font-weight: 500; }
+      .week-table .day-cell { height: 54px; vertical-align: middle; }
+      .week-table .day-date { margin-bottom: 3px; }
+      .week-table .plan-hours { min-height: 27px; padding: 3px 1px; font-size: .8rem; font-variant-numeric: tabular-nums; }
+      .week-table .plan-hours::placeholder { color: #a4afac; opacity: 1; }
+      .week-table .off-label { margin-top: 2px; }
+      @media (max-width: 600px) { .week-table .day-cell { height: 52px; } .week-table .plan-hours { font-size: .75rem; } }
     `;
     document.head.append(style);
+
+    const spreadToggle = document.querySelector('#spread-leave');
+    if (spreadToggle) spreadToggle.checked = false;
+
+    const plannerHelp = document.querySelector('.planner-help');
+    if (plannerHelp) {
+      plannerHelp.textContent = 'Pas per werkdag de verlofuren aan. Vul 0 in of laat het veld leeg als je die dag geen verlofuren wilt plannen.';
+    }
+    const plannerExplanation = document.querySelector('.table-wrap + .planner-empty + .result-explanation');
+    if (plannerExplanation) {
+      plannerExplanation.textContent = 'Je kunt de aangepaste planning afdrukken via de afdrukfunctie van je browser. Een dag zonder verlofuren wijzigt niet automatisch de wettelijke verlofperiode.';
+    }
 
     const dueInput = document.querySelector('#due-date');
     const dueHelp = document.querySelector('#due-help');
@@ -132,17 +250,18 @@
       updateDueDateWarning();
     }
 
-    const plannerHelp = document.querySelector('.planner-help');
-    if (plannerHelp && !document.querySelector('#unplanned-hours')) {
+    const plannerHelpElement = document.querySelector('.planner-help');
+    if (plannerHelpElement && !document.querySelector('#unplanned-hours')) {
       const status = document.createElement('p');
       status.id = 'unplanned-hours';
       status.className = 'unplanned-hours';
       status.setAttribute('role', 'status');
       status.setAttribute('aria-live', 'polite');
       status.hidden = true;
-      plannerHelp.insertAdjacentElement('afterend', status);
+      plannerHelpElement.insertAdjacentElement('afterend', status);
     }
 
+    window.renderPlan = renderCompactPlan;
     document.addEventListener('change', () => setTimeout(updateUnplannedStatus, 0), true);
 
     const planRows = document.querySelector('#plan-rows');
