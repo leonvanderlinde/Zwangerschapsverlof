@@ -9,6 +9,7 @@ const errorMessage = document.querySelector('#form-error');
 const results = document.querySelector('#results');
 const rosterInputs = [...document.querySelectorAll('#roster-grid input')];
 let currentPlanRows = [];
+let entitlementHours = 0;
 
 function parseDate(value) {
   if (!value) return null;
@@ -32,23 +33,25 @@ function updateStartWindow() {
   const dueDate = parseDate(dueDateInput.value);
   if (!dueDate) {
     startHelp.textContent = 'Vul eerst je uitgerekende datum in om de toegestane startperiode te zien.';
-    leaveStartInput.removeAttribute('min'); leaveStartInput.removeAttribute('max');
+    leaveStartInput.removeAttribute('min');
+    leaveStartInput.removeAttribute('max');
     return;
   }
   const rules = getRules();
   const earliest = addDays(dueDate, -rules.maxBefore);
   const latest = addDays(dueDate, -rules.minBefore);
-  leaveStartInput.min = inputValue(earliest); leaveStartInput.max = inputValue(latest);
+  leaveStartInput.min = inputValue(earliest);
+  leaveStartInput.max = inputValue(latest);
   startHelp.textContent = `Je kunt starten tussen ${formatDate(earliest)} en ${formatDate(latest)}.`;
   const chosen = parseDate(leaveStartInput.value);
-  if (!chosen || chosen < earliest || chosen > latest) leaveStartInput.value = inputValue(latest);
+  if (!chosen || chosen < earliest || chosen > latest) leaveStartInput.value = inputValue(earliest);
 }
 function showError(message) { errorMessage.textContent = message; errorMessage.hidden = false; results.hidden = true; }
 function clearError() { errorMessage.textContent = ''; errorMessage.hidden = true; }
 function getRoster() {
   return rosterInputs.reduce((roster, input) => {
     const raw = input.value.trim().replace(',', '.');
-    const hours = raw === '' ? NaN : Number(raw);
+    const hours = raw === '' ? 0 : Number(raw);
     if (!Number.isFinite(hours) || hours < 0 || hours > 24) throw new Error('Vul voor elke weekdag een geldig aantal uren tussen 0 en 24 in, bijvoorbeeld 8,5.');
     roster[Number(input.name.split('-')[1])] = hours;
     return roster;
@@ -63,38 +66,44 @@ function getLeaveDates({ dueDate, plannedStart, actualBirth, rules }) {
   const lastLeaveDay = addDays(birthDate, maternityDays);
   return { birthDate, effectiveStart, prenatalDays, maternityDays, maternityStart, lastLeaveDay };
 }
-function createPlanningRows({ dates, roster, spread }) {
-  const finalDate = spread ? addDays(dates.lastLeaveDay, 210) : dates.lastLeaveDay;
-  const weeklyHours = Object.values(roster).reduce((sum, hours) => sum + hours, 0);
-  let spreadHours = spread ? weeklyHours * 4 : 0;
-  const firstSixWeeksEnd = addDays(dates.maternityStart, 41);
+function createPlanningRows({ dates, roster }) {
+  const partialStart = addDays(dates.birthDate, 49);
+  const planningEnd = addDays(dates.birthDate, 210);
   const rows = [];
-  for (let date = new Date(dates.effectiveStart); date <= finalDate; date = addDays(date, 1)) {
-    const weekday = date.getUTCDay();
-    const shiftHours = roster[weekday] || 0;
+  entitlementHours = 0;
+  for (let date = new Date(dates.effectiveStart); date <= planningEnd; date = addDays(date, 1)) {
+    const shiftHours = roster[date.getUTCDay()] || 0;
     if (!shiftHours) continue;
-    let leaveHours = shiftHours;
-    let period = 'standard';
-    if (spread && date >= dates.maternityStart && date <= dates.lastLeaveDay && date > firstSixWeeksEnd) {
-      // The final four contract weeks are allocated across the following period.
-      leaveHours = 0;
-    } else if (spread && date > dates.lastLeaveDay) {
-      period = 'spread';
-      leaveHours = Math.min(shiftHours, spreadHours);
-      spreadHours -= leaveHours;
-    }
-    rows.push({ date: new Date(date), shiftHours, leaveHours, savedHours: leaveHours, excluded: false, period });
+    const withinEntitlement = date <= dates.lastLeaveDay;
+    const leaveHours = withinEntitlement ? shiftHours : 0;
+    if (withinEntitlement) entitlementHours += shiftHours;
+    rows.push({
+      date: new Date(date), shiftHours, leaveHours, savedHours: leaveHours,
+      excluded: !leaveHours, period: date >= partialStart ? 'partial' : 'standard',
+      canPartiallyAdjust: date >= partialStart,
+    });
   }
   return rows;
 }
 function plannedDates() {
-  const planned = currentPlanRows.filter((row) => !row.excluded && row.leaveHours > 0);
-  if (!planned.length) return null;
-  return planned[planned.length - 1].date;
+  const planned = currentPlanRows.filter((row) => row.leaveHours > 0);
+  return planned.length ? planned[planned.length - 1].date : null;
 }
 function updateSummary() {
-  const total = currentPlanRows.reduce((sum, row) => sum + (row.excluded ? 0 : row.leaveHours), 0);
-  document.querySelector('#planned-hours-total').textContent = `${formatHours(total)} uur`;
+  const total = currentPlanRows.reduce((sum, row) => sum + row.leaveHours, 0);
+  const totalOutput = document.querySelector('#planned-hours-total');
+  if (totalOutput) totalOutput.textContent = `${formatHours(total)} uur`;
+  const entitlementOutput = document.querySelector('#entitlement-hours-total');
+  if (entitlementOutput) entitlementOutput.textContent = `${formatHours(entitlementHours)} uur`;
+  const differenceOutput = document.querySelector('#remaining-hours-total');
+  if (differenceOutput) {
+    const difference = entitlementHours - total;
+    differenceOutput.textContent = difference > 0.0001
+      ? `Nog ${formatHours(difference)} uur te plannen`
+      : difference < -0.0001 ? `${formatHours(-difference)} uur te veel gepland` : 'Alles ingepland';
+    differenceOutput.classList.toggle('warning', difference < -0.0001);
+    differenceOutput.classList.toggle('complete', Math.abs(difference) <= 0.0001);
+  }
   const last = plannedDates();
   const endOutput = document.querySelector('#result-end');
   const workOutput = document.querySelector('#result-work');
@@ -104,56 +113,95 @@ function updateSummary() {
     return;
   }
   endOutput.textContent = formatDate(last);
-  const roster = currentPlanRows.length ? getRoster() : {};
   let nextWorkday = addDays(last, 1);
-  for (let count = 0; count < 370 && !(roster[nextWorkday.getUTCDay()] > 0); count += 1) nextWorkday = addDays(nextWorkday, 1);
+  for (let count = 0; count < 370 && !(getRoster()[nextWorkday.getUTCDay()] > 0); count += 1) nextWorkday = addDays(nextWorkday, 1);
   workOutput.textContent = formatDate(nextWorkday);
 }
 function renderPlan(rows) {
   currentPlanRows = rows;
   const body = document.querySelector('#plan-rows');
   const head = document.querySelector('#plan-head');
-  body.replaceChildren(); head.replaceChildren();
-  const blank = document.createElement('th'); blank.scope = 'col'; blank.textContent = 'Week'; head.append(blank);
-  DAY_NAMES.slice(1).concat(DAY_NAMES[0]).forEach((day) => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = day; head.append(th); });
+  body.replaceChildren();
+  head.replaceChildren();
+  const weekHeading = document.createElement('th');
+  weekHeading.scope = 'col';
+  weekHeading.textContent = 'Week';
+  head.append(weekHeading);
+  DAY_NAMES.slice(1).concat(DAY_NAMES[0]).forEach((day, index) => {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    const name = document.createElement('span');
+    name.className = 'planner-day-name';
+    name.textContent = day;
+    const hours = document.createElement('strong');
+    hours.className = 'planner-roster-hours';
+    hours.textContent = `${formatHours(getRoster()[(index + 1) % 7])}u`;
+    th.append(name, hours);
+    head.append(th);
+  });
   document.querySelector('#planner-empty').hidden = rows.length > 0;
   if (!rows.length) { updateSummary(); return; }
   const byDate = new Map(rows.map((row) => [inputValue(row.date), row]));
-  const first = rows[0].date;
+  let weekStart = addDays(rows[0].date, -((rows[0].date.getUTCDay() + 6) % 7));
   const last = rows[rows.length - 1].date;
-  let weekStart = addDays(first, -((first.getUTCDay() + 6) % 7));
   while (weekStart <= last) {
     const tr = document.createElement('tr');
-    const weekCell = document.createElement('th'); weekCell.scope = 'row'; weekCell.className = 'week-label'; weekCell.textContent = `${formatDate(weekStart, { day: 'numeric', month: 'short' })}`; tr.append(weekCell);
+    const weekCell = document.createElement('th');
+    weekCell.scope = 'row';
+    weekCell.className = 'week-label';
+    weekCell.textContent = formatDate(weekStart, { day: 'numeric', month: 'short' });
+    tr.append(weekCell);
     for (let weekday = 1; weekday <= 7; weekday += 1) {
       const date = addDays(weekStart, weekday - 1);
       const row = byDate.get(inputValue(date));
-      const td = document.createElement('td');
+      const cell = document.createElement('td');
       if (!row) {
-        td.className = 'day-cell off-day'; td.innerHTML = `<span class="day-date">${date.getUTCDate()}</span><span class="off-label">—</span>`;
+        cell.className = 'day-cell off-day';
+        const dateLabel = document.createElement('span');
+        dateLabel.className = 'day-date';
+        dateLabel.textContent = String(date.getUTCDate());
+        const dash = document.createElement('span');
+        dash.className = 'off-label';
+        dash.textContent = '—';
+        cell.append(dateLabel, dash);
       } else {
-        td.className = `day-cell${row.period === 'spread' ? ' spread-row' : ''}`;
-        const dateLabel = document.createElement('span'); dateLabel.className = 'day-date'; dateLabel.textContent = String(date.getUTCDate());
-        const rosterLabel = document.createElement('span'); rosterLabel.className = 'roster-hours'; rosterLabel.textContent = `${formatHours(row.shiftHours)}u`;
-        const input = document.createElement('input'); input.type = 'text'; input.inputMode = 'decimal'; input.className = 'plan-hours'; input.value = formatHours(row.leaveHours); input.setAttribute('aria-label', `Verlofuren ${DAY_NAMES[date.getUTCDay()]} ${formatDate(date)}`);
+        cell.className = `day-cell${row.canPartiallyAdjust ? ' partial-window' : ''}`;
+        const dateLabel = document.createElement('span');
+        dateLabel.className = 'day-date';
+        dateLabel.textContent = String(date.getUTCDate());
+        const rosterLabel = document.createElement('strong');
+        rosterLabel.className = 'roster-hours';
+        rosterLabel.textContent = `${formatHours(row.shiftHours)}u`;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.inputMode = 'decimal';
+        input.className = 'plan-hours';
+        input.value = row.leaveHours > 0 ? formatHours(row.leaveHours) : '';
+        input.placeholder = '—';
+        input.setAttribute('aria-label', `Verlofuren ${formatDate(date)} (0 tot ${formatHours(row.shiftHours)} uur)`);
         input.addEventListener('change', () => {
-          const parsed = Number(input.value.trim().replace(',', '.'));
-          if (!Number.isFinite(parsed) || parsed < 0 || parsed > row.shiftHours) { input.setCustomValidity(`Vul 0 tot ${formatHours(row.shiftHours)} uur in.`); input.reportValidity(); input.value = formatHours(row.leaveHours); return; }
-          input.setCustomValidity(''); row.leaveHours = parsed; row.savedHours = parsed; row.excluded = parsed === 0;
-          checkbox.checked = row.excluded; updateSummary();
-        });
-        const control = document.createElement('label'); control.className = 'exclude-control';
-        const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = row.excluded; checkbox.setAttribute('aria-label', `Geen verlof op ${formatDate(date)}`);
-        checkbox.addEventListener('change', () => {
-          row.excluded = checkbox.checked;
-          if (row.excluded) { row.savedHours = row.leaveHours || row.shiftHours; row.leaveHours = 0; input.value = '0'; }
-          else { row.leaveHours = Math.min(row.savedHours || row.shiftHours, row.shiftHours); input.value = formatHours(row.leaveHours); }
+          const raw = input.value.trim().replace(',', '.');
+          const parsed = raw === '' ? 0 : Number(raw);
+          const validValue = Number.isFinite(parsed) && parsed >= 0 && parsed <= row.shiftHours;
+          const allowedBeforePartialWindow = row.canPartiallyAdjust || parsed === 0 || parsed === row.shiftHours;
+          if (!validValue || !allowedBeforePartialWindow) {
+            input.setCustomValidity(!validValue
+              ? `Vul 0 tot ${formatHours(row.shiftHours)} uur in.`
+              : `Tot 7 weken na de bevalling kun je alleen 0 of het standaardrooster (${formatHours(row.shiftHours)} uur) invullen.`);
+            input.reportValidity();
+            input.value = row.leaveHours > 0 ? formatHours(row.leaveHours) : '';
+            return;
+          }
+          input.setCustomValidity('');
+          row.leaveHours = parsed;
+          row.savedHours = parsed;
+          row.excluded = parsed === 0;
+          input.value = parsed === 0 ? '' : formatHours(parsed);
           updateSummary();
         });
-        control.append(checkbox, document.createTextNode('vrij'));
-        td.append(dateLabel, rosterLabel, input, control);
+        cell.append(dateLabel, rosterLabel, input);
       }
-      tr.append(td);
+      tr.append(cell);
     }
     body.append(tr);
     weekStart = addDays(weekStart, 7);
@@ -161,9 +209,8 @@ function renderPlan(rows) {
   updateSummary();
 }
 function renderResults(data) {
-  const { dueDate, plannedStart, actualBirth, rules, roster } = data;
+  const { dueDate, plannedStart, actualBirth, rules } = data;
   const dates = getLeaveDates(data);
-  const spread = document.querySelector('#spread-leave').checked;
   const totalDays = daysBetween(dates.effectiveStart, dates.lastLeaveDay) + 1;
   const totalWeeks = Math.floor(totalDays / 7);
   const extraDays = totalDays % 7;
@@ -176,13 +223,14 @@ function renderResults(data) {
   if (dates.birthDate > dueDate) explanation += ` De geboorte is ${daysBetween(dueDate, dates.birthDate)} dagen na de uitgerekende datum; de periode is overeenkomstig verlengd.`;
   else if (actualBirth && dates.birthDate < dueDate) explanation += ' De berekening houdt rekening met de niet-opgenomen dagen vóór de geboorte.';
   else explanation += ' De berekening gaat uit van geboorte op de uitgerekende datum.';
-  if (spread) explanation += ' De planning bevat ook een voorstel om de laatste vier contractweken over maximaal 30 weken te verdelen. Pas de uren aan en bespreek dit met je werkgever.';
+  explanation += ' Gedeeltelijk opnemen kan in deze indicatieve planning vanaf 7 weken na de bevalling tot en met 30 weken na de bevalling.';
   document.querySelector('#result-explanation').textContent = explanation;
-  renderPlan(createPlanningRows({ dates, roster, spread }));
+  renderPlan(createPlanningRows({ dates, roster: data.roster }));
   results.hidden = false;
 }
 form.addEventListener('submit', (event) => {
-  event.preventDefault(); clearError();
+  event.preventDefault();
+  clearError();
   const dueDate = parseDate(dueDateInput.value);
   const plannedStart = parseDate(leaveStartInput.value);
   const actualBirth = parseDate(birthDateInput.value);
@@ -192,8 +240,10 @@ form.addEventListener('submit', (event) => {
   const earliest = addDays(dueDate, -rules.maxBefore);
   const latest = addDays(dueDate, -rules.minBefore);
   if (plannedStart < earliest || plannedStart > latest) return showError(`Kies een startdatum tussen ${formatDate(earliest)} en ${formatDate(latest)}.`);
-  try { renderResults({ dueDate, plannedStart, actualBirth, rules, roster: getRoster() }); results.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
-  catch (error) { showError(error.message); }
+  try {
+    renderResults({ dueDate, plannedStart, actualBirth, rules, roster: getRoster() });
+    results.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (error) { showError(error.message); }
 });
 dueDateInput.addEventListener('change', updateStartWindow);
 document.querySelectorAll('input[name="birthType"]').forEach((input) => input.addEventListener('change', updateStartWindow));
