@@ -198,13 +198,35 @@
     `;
     document.head.append(style);
 
+    // The application must never guess a vacation or spread leave across weeks.
+    // Every workday is planned continuously according to the entered weekly roster
+    // until the calculated end date. Vacation and exception days remain 0 only
+    // when the user explicitly changes them in the table.
+    createPlanningRows = function ({ dates, roster }) {
+      const rows = [];
+      for (let date = new Date(dates.effectiveStart); date <= dates.lastLeaveDay; date = addDays(date, 1)) {
+        const weekday = date.getUTCDay();
+        const shiftHours = roster[weekday] || 0;
+        if (!shiftHours) continue;
+        rows.push({
+          date: new Date(date),
+          shiftHours,
+          leaveHours: shiftHours,
+          savedHours: shiftHours,
+          excluded: false,
+          period: 'standard'
+        });
+      }
+      return rows;
+    };
+
     const spreadToggle = document.querySelector('#spread-leave');
     if (spreadToggle) {
-      // Do not let a restored or stale checkbox state silently create a gap in the initial plan.
       spreadToggle.checked = false;
-      spreadToggle.addEventListener('change', () => { userRequestedSpread = spreadToggle.checked; });
+      const spreadSection = spreadToggle.closest('.spread-section');
+      if (spreadSection) spreadSection.hidden = true;
       document.querySelector('#calculator-form').addEventListener('submit', () => {
-        spreadToggle.checked = userRequestedSpread && spreadToggle.checked;
+        spreadToggle.checked = false;
       }, true);
     }
 
