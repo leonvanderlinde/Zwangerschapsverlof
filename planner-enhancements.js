@@ -1,5 +1,7 @@
 (() => {
   const DAY_MS = 86400000;
+  let targetHours = null;
+  let userRequestedSpread = false;
 
   function parseDate(value) {
     if (!value) return null;
@@ -7,10 +9,8 @@
     return new Date(Date.UTC(year, month - 1, day));
   }
 
-  function formatDate(date) {
-    return new Intl.DateTimeFormat('nl-NL', {
-      day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
-    }).format(date);
+  function formatDate(date, options = { day: 'numeric', month: 'long', year: 'numeric' }) {
+    return new Intl.DateTimeFormat('nl-NL', { ...options, timeZone: 'UTC' }).format(date);
   }
 
   function formatHours(hours) {
@@ -37,15 +37,11 @@
       if (warning) warning.hidden = true;
       return;
     }
-
     const today = todayUtc();
-    const oldest = addCalendarMonths(today, -12);
-    const latest = addCalendarMonths(today, 9);
-
-    if (dueDate < oldest) {
+    if (dueDate < addCalendarMonths(today, -12)) {
       warning.textContent = 'De ingevoerde datum ligt ver in het verleden. Controleer je invoer.';
       warning.hidden = false;
-    } else if (dueDate > latest) {
+    } else if (dueDate > addCalendarMonths(today, 9)) {
       warning.textContent = 'De ingevoerde datum ligt ver in de toekomst. Controleer je invoer.';
       warning.hidden = false;
     } else {
@@ -54,30 +50,21 @@
     }
   }
 
-  let targetHours = null;
-
   function sumPlanInputs() {
-    let total = 0;
-    document.querySelectorAll('#plan-rows .plan-hours').forEach((input) => {
+    return [...document.querySelectorAll('#plan-rows .plan-hours')].reduce((total, input) => {
       const value = Number(input.value.trim().replace(',', '.'));
-      if (Number.isFinite(value) && value > 0) total += value;
-    });
-    return total;
+      return total + (Number.isFinite(value) && value > 0 ? value : 0);
+    }, 0);
   }
 
   function updateUnplannedStatus() {
     const status = document.querySelector('#unplanned-hours');
-    if (!status) return;
-
-    const planned = sumPlanInputs();
-    if (targetHours === null) {
-      status.hidden = true;
+    if (!status || targetHours === null) {
+      if (status) status.hidden = true;
       return;
     }
-
-    const difference = targetHours - planned;
+    const difference = targetHours - sumPlanInputs();
     status.hidden = false;
-
     if (difference > 0.0001) {
       status.className = 'unplanned-hours warning';
       status.textContent = `Let op: nog ${formatHours(difference)} uur niet gepland. Controleer eventueel dagen zonder verlofuren.`;
@@ -91,18 +78,12 @@
   }
 
   function resetTargetFromRenderedPlan() {
-    const inputs = document.querySelectorAll('#plan-rows .plan-hours');
-    if (!inputs.length) {
-      targetHours = null;
-      updateUnplannedStatus();
-      return;
-    }
-
-    targetHours = 0;
-    inputs.forEach((input) => {
+    const inputs = [...document.querySelectorAll('#plan-rows .plan-hours')];
+    targetHours = inputs.reduce((total, input) => {
       const value = Number(input.value.trim().replace(',', '.'));
-      if (Number.isFinite(value) && value > 0) targetHours += value;
-    });
+      return total + (Number.isFinite(value) && value > 0 ? value : 0);
+    }, 0);
+    if (!inputs.length) targetHours = null;
     updateUnplannedStatus();
   }
 
@@ -117,10 +98,8 @@
     weekHeading.scope = 'col';
     weekHeading.textContent = 'Week';
     head.append(weekHeading);
-
     const roster = getRoster();
-    const weekdays = [1, 2, 3, 4, 5, 6, 0];
-    weekdays.forEach((weekday) => {
+    [1, 2, 3, 4, 5, 6, 0].forEach((weekday) => {
       const heading = document.createElement('th');
       heading.scope = 'col';
       const dayName = document.createElement('span');
@@ -138,12 +117,10 @@
       updateSummary();
       return;
     }
-
     const byDate = new Map(rows.map((row) => [inputValue(row.date), row]));
     const first = rows[0].date;
     const last = rows[rows.length - 1].date;
     let weekStart = addDays(first, -((first.getUTCDay() + 6) % 7));
-
     while (weekStart <= last) {
       const tr = document.createElement('tr');
       const weekCell = document.createElement('th');
@@ -151,7 +128,6 @@
       weekCell.className = 'week-label';
       weekCell.textContent = formatDate(weekStart, { day: 'numeric', month: 'short' });
       tr.append(weekCell);
-
       for (let weekday = 1; weekday <= 7; weekday += 1) {
         const date = addDays(weekStart, weekday - 1);
         const row = byDate.get(inputValue(date));
@@ -223,28 +199,33 @@
     document.head.append(style);
 
     const spreadToggle = document.querySelector('#spread-leave');
-    if (spreadToggle) spreadToggle.checked = false;
+    if (spreadToggle) {
+      // Do not let a restored or stale checkbox state silently create a gap in the initial plan.
+      spreadToggle.checked = false;
+      spreadToggle.addEventListener('change', () => { userRequestedSpread = spreadToggle.checked; });
+      document.querySelector('#calculator-form').addEventListener('submit', () => {
+        spreadToggle.checked = userRequestedSpread && spreadToggle.checked;
+      }, true);
+    }
 
     const plannerHelp = document.querySelector('.planner-help');
-    if (plannerHelp) {
-      plannerHelp.textContent = 'Pas per werkdag de verlofuren aan. Vul 0 in of laat het veld leeg als je die dag geen verlofuren wilt plannen.';
-    }
+    if (plannerHelp) plannerHelp.textContent = 'Pas per werkdag de verlofuren aan. Vul 0 in of laat het veld leeg als je die dag geen verlofuren wilt plannen.';
     const plannerExplanation = document.querySelector('.table-wrap + .planner-empty + .result-explanation');
-    if (plannerExplanation) {
-      plannerExplanation.textContent = 'Je kunt de aangepaste planning afdrukken via de afdrukfunctie van je browser. Een dag zonder verlofuren wijzigt niet automatisch de wettelijke verlofperiode.';
-    }
+    if (plannerExplanation) plannerExplanation.textContent = 'Je kunt de aangepaste planning afdrukken via de afdrukfunctie van je browser. Een dag zonder verlofuren wijzigt niet automatisch de wettelijke verlofperiode.';
 
     const dueInput = document.querySelector('#due-date');
     const dueHelp = document.querySelector('#due-help');
-    if (dueInput && dueHelp && !document.querySelector('#due-date-warning')) {
-      const warning = document.createElement('p');
-      warning.id = 'due-date-warning';
-      warning.className = 'date-warning';
-      warning.setAttribute('role', 'status');
-      warning.setAttribute('aria-live', 'polite');
-      warning.hidden = true;
-      dueHelp.insertAdjacentElement('afterend', warning);
-      dueInput.setAttribute('aria-describedby', 'due-help due-date-warning');
+    if (dueInput && dueHelp) {
+      let warning = document.querySelector('#due-date-warning');
+      if (!warning) {
+        warning = document.createElement('p');
+        warning.id = 'due-date-warning';
+        warning.className = 'date-warning';
+        warning.setAttribute('role', 'status');
+        warning.setAttribute('aria-live', 'polite');
+        warning.hidden = true;
+        dueHelp.insertAdjacentElement('afterend', warning);
+      }
       dueInput.addEventListener('change', updateDueDateWarning);
       dueInput.addEventListener('input', updateDueDateWarning);
       updateDueDateWarning();
@@ -260,21 +241,16 @@
       status.hidden = true;
       plannerHelpElement.insertAdjacentElement('afterend', status);
     }
-
     window.renderPlan = renderCompactPlan;
     document.addEventListener('change', () => setTimeout(updateUnplannedStatus, 0), true);
-
     const planRows = document.querySelector('#plan-rows');
     if (planRows) {
-      const observer = new MutationObserver(() => setTimeout(resetTargetFromRenderedPlan, 0));
-      observer.observe(planRows, { childList: true, subtree: true });
+      new MutationObserver(() => setTimeout(resetTargetFromRenderedPlan, 0))
+        .observe(planRows, { childList: true, subtree: true });
       resetTargetFromRenderedPlan();
     }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initialise);
-  } else {
-    initialise();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialise);
+  else initialise();
 })();
