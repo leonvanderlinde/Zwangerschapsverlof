@@ -200,11 +200,15 @@
 
     const spreadToggle = document.querySelector('#spread-leave');
     if (spreadToggle) {
-      // Do not let a restored or stale checkbox state silently create a gap in the initial plan.
+      // A standard plan must not inherit a stale/restored spread setting. Spreading is enabled only by an explicit user choice.
       spreadToggle.checked = false;
       spreadToggle.addEventListener('change', () => { userRequestedSpread = spreadToggle.checked; });
       document.querySelector('#calculator-form').addEventListener('submit', () => {
         spreadToggle.checked = userRequestedSpread && spreadToggle.checked;
+        // Treat an empty roster field as zero hours before app.js validates the form.
+        document.querySelectorAll('#roster-grid input').forEach((input) => {
+          if (input.value.trim() === '') input.value = '0';
+        });
       }, true);
     }
 
