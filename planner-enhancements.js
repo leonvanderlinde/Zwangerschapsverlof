@@ -1,7 +1,6 @@
 (() => {
   const DAY_MS = 86400000;
   let targetHours = null;
-  let userRequestedSpread = false;
 
   function parseDate(value) {
     if (!value) return null;
@@ -32,7 +31,8 @@
 
   function updateDueDateWarning() {
     const warning = document.querySelector('#due-date-warning');
-    const dueDate = parseDate(document.querySelector('#due-date').value);
+    const dueInput = document.querySelector('#due-date');
+    const dueDate = dueInput ? parseDate(dueInput.value) : null;
     if (!warning || !dueDate) {
       if (warning) warning.hidden = true;
       return;
@@ -98,6 +98,7 @@
     weekHeading.scope = 'col';
     weekHeading.textContent = 'Week';
     head.append(weekHeading);
+
     const roster = getRoster();
     [1, 2, 3, 4, 5, 6, 0].forEach((weekday) => {
       const heading = document.createElement('th');
@@ -117,10 +118,12 @@
       updateSummary();
       return;
     }
+
     const byDate = new Map(rows.map((row) => [inputValue(row.date), row]));
     const first = rows[0].date;
     const last = rows[rows.length - 1].date;
     let weekStart = addDays(first, -((first.getUTCDay() + 6) % 7));
+
     while (weekStart <= last) {
       const tr = document.createElement('tr');
       const weekCell = document.createElement('th');
@@ -128,10 +131,12 @@
       weekCell.className = 'week-label';
       weekCell.textContent = formatDate(weekStart, { day: 'numeric', month: 'short' });
       tr.append(weekCell);
+
       for (let weekday = 1; weekday <= 7; weekday += 1) {
         const date = addDays(weekStart, weekday - 1);
         const row = byDate.get(inputValue(date));
         const cell = document.createElement('td');
+
         if (!row) {
           cell.className = 'day-cell off-day';
           const dateLabel = document.createElement('span');
@@ -146,6 +151,7 @@
           const dateLabel = document.createElement('span');
           dateLabel.className = 'day-date';
           dateLabel.textContent = String(date.getUTCDate());
+
           const input = document.createElement('input');
           input.type = 'text';
           input.inputMode = 'decimal';
@@ -153,6 +159,7 @@
           input.value = row.leaveHours > 0 ? formatHours(row.leaveHours) : '';
           input.placeholder = '—';
           input.setAttribute('aria-label', `Verlofuren ${formatDate(date)} (0 tot ${formatHours(row.shiftHours)} uur)`);
+
           input.addEventListener('change', () => {
             const raw = input.value.trim().replace(',', '.');
             const parsed = raw === '' ? 0 : Number(raw);
@@ -170,6 +177,7 @@
             updateSummary();
             updateUnplannedStatus();
           });
+
           cell.append(dateLabel, input);
         }
         tr.append(cell);
@@ -198,10 +206,21 @@
     `;
     document.head.append(style);
 
-    // The application must never guess a vacation or spread leave across weeks.
-    // Every workday is planned continuously according to the entered weekly roster
-    // until the calculated end date. Vacation and exception days remain 0 only
-    // when the user explicitly changes them in the table.
+    // Treat an empty weekly-roster field as 0 at every submit.
+    const rosterInputs = [...document.querySelectorAll('#roster-grid input')];
+    const normaliseRosterInput = (input) => {
+      if (input.value.trim() === '') input.value = '0';
+    };
+
+    rosterInputs.forEach((input) => {
+      input.addEventListener('blur', () => normaliseRosterInput(input));
+    });
+
+    const form = document.querySelector('#calculator-form');
+    form.addEventListener('submit', () => {
+      rosterInputs.forEach(normaliseRosterInput);
+    }, true);
+
     createPlanningRows = function ({ dates, roster }) {
       const rows = [];
       for (let date = new Date(dates.effectiveStart); date <= dates.lastLeaveDay; date = addDays(date, 1)) {
@@ -225,13 +244,14 @@
       spreadToggle.checked = false;
       const spreadSection = spreadToggle.closest('.spread-section');
       if (spreadSection) spreadSection.hidden = true;
-      document.querySelector('#calculator-form').addEventListener('submit', () => {
+      form.addEventListener('submit', () => {
         spreadToggle.checked = false;
       }, true);
     }
 
     const plannerHelp = document.querySelector('.planner-help');
     if (plannerHelp) plannerHelp.textContent = 'Pas per werkdag de verlofuren aan. Vul 0 in of laat het veld leeg als je die dag geen verlofuren wilt plannen.';
+
     const plannerExplanation = document.querySelector('.table-wrap + .planner-empty + .result-explanation');
     if (plannerExplanation) plannerExplanation.textContent = 'Je kunt de aangepaste planning afdrukken via de afdrukfunctie van je browser. Een dag zonder verlofuren wijzigt niet automatisch de wettelijke verlofperiode.';
 
@@ -263,8 +283,10 @@
       status.hidden = true;
       plannerHelpElement.insertAdjacentElement('afterend', status);
     }
+
     window.renderPlan = renderCompactPlan;
     document.addEventListener('change', () => setTimeout(updateUnplannedStatus, 0), true);
+
     const planRows = document.querySelector('#plan-rows');
     if (planRows) {
       new MutationObserver(() => setTimeout(resetTargetFromRenderedPlan, 0))
