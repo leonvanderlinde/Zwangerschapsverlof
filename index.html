@@ -7,6 +7,7 @@
   <title>Zwangerschapsverlof plannen | Tools4HR</title>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
+  <script src="planner-enhancements.js" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -33,8 +34,9 @@
           <div class="form-grid">
             <div class="field field-wide">
               <label for="due-date">Uitgerekende datum</label>
-              <input id="due-date" name="dueDate" type="date" required aria-describedby="due-help">
+              <input id="due-date" name="dueDate" type="date" required aria-describedby="due-help due-date-warning">
               <small id="due-help">De datum op je zwangerschapsverklaring.</small>
+              <p id="due-date-warning" class="date-warning" role="status" aria-live="polite" hidden></p>
             </div>
             <fieldset class="field field-wide birth-type">
               <legend>Verwacht je één baby of een meerling?</legend>
@@ -58,7 +60,7 @@
 
         <section class="form-section" aria-labelledby="roster-title">
           <h2 id="roster-title"><span class="step">2</span> Je weekrooster</h2>
-          <p class="section-copy">Vul je werkuren per dag in. Gebruik een komma of punt voor gedeeltelijke uren: bijvoorbeeld <strong>8,5</strong> of <strong>8.5</strong> voor 8 uur en 30 minuten. Laat vrije dagen op 0 staan.</p>
+          <p class="section-copy">Vul je werkuren per dag in. Gebruik een komma of punt voor gedeeltelijke uren: bijvoorbeeld <strong>8,5</strong> of <strong>8.5</strong> voor 8 uur en 30 minuten.</p>
           <div class="roster-grid" id="roster-grid">
             <label class="roster-day"><span>Ma</span><input name="hours-1" type="text" inputmode="decimal" value="8" aria-label="Werkuren maandag"></label>
             <label class="roster-day"><span>Di</span><input name="hours-2" type="text" inputmode="decimal" value="8" aria-label="Werkuren dinsdag"></label>
@@ -74,7 +76,7 @@
           <h2 id="planning-title"><span class="step">3</span> Verlofplanning maken</h2>
           <label class="toggle-row" for="spread-leave">
             <input id="spread-leave" type="checkbox">
-            <span><strong>Plan je verlof</strong><small>Maak een aanpasbaar dagoverzicht. Je kunt dagen aanpassen of uitsluiten, bijvoorbeeld bij schoolvakanties, en verlofuren over meerdere weken verdelen.</small></span>
+            <span><strong>Plan je verlof</strong><small>Maak een aanpasbaar dagoverzicht. Je kunt dagen aanpassen of uitsluiten, bijvoorbeeld bij schoolvakanties, en verlofuren over meerdere weken spreiden.</small></span>
           </label>
           <p class="legal-hint">De planning is een voorstel. Stem je verlofuren en eventuele spreiding altijd af met je werkgever.</p>
         </section>
@@ -98,6 +100,7 @@
           <div class="planner-total"><span>Geplande uren</span><strong id="planned-hours-total">0</strong></div>
         </div>
         <p class="planner-help">Vul per dag de verlofuren in (bijvoorbeeld 4,5). Zet op 0 of vink ‘Geen verlof’ aan voor dagen waarop je geen verlof wilt plannen.</p>
+        <div id="unplanned-hours" class="unplanned-hours" role="status" aria-live="polite" hidden></div>
         <div class="table-wrap">
           <table class="week-table">
             <thead><tr id="plan-head"></tr></thead>
@@ -109,8 +112,8 @@
       </section>
     </section>
 
-    <aside class="notice"><span class="notice-icon" aria-hidden="true">i</span><p><strong>Belangrijk:</strong> deze tool geeft een indicatieve planning en is geen juridisch of UWV-advies. Het wettelijke verlof wordt in kalenderweken berekend; roosteruren en schoolvakanties veranderen de wettelijke begin- en einddatum niet. Controleer jouw situatie bij je werkgever of het <a href="https://www.uwv.nl/nl/zwangerschapsverlof-bevallingsverlof" target="_blank" rel="noreferrer">UWV</a>.</p></aside>
-    <section class="how-it-works" aria-labelledby="how-title"><h2 id="how-title">Uitgangspunten</h2><p>Bij één baby is het wettelijke verlof minimaal 16 weken; bij een meerling minimaal 20 weken. De startperiode hangt af van de uitgerekende datum en het aantal kinderen. De werkelijke geboortedatum kan de planning beïnvloeden. De dagplanning toont je rooster en kan handmatig worden aangepast.</p><p class="source-note">Lees ook: <a href="https://www.rijksoverheid.nl/onderwerpen/zwangerschapsverlof-en-bevallingsverlof/zwangerschapsverlof-en-bevallingsverlof-berekenen" target="_blank" rel="noreferrer">Rijksoverheid — verlof berekenen</a> en <a href="https://www.uwv.nl/nl/zwangerschapsverlof-bevallingsverlof/zwangerschapsverlof-bevallingsverlof-berekenen" target="_blank" rel="noreferrer">UWV — duur van het verlof</a>.</p></section>
+    <aside class="notice"><span class="notice-icon" aria-hidden="true">i</span><p><strong>Belangrijk:</strong> deze tool geeft een indicatieve planning en is geen juridisch of UWV-advies. Het wettelijk verlof en de afspraken met je werkgever zijn leidend.</p></aside>
+    <section class="how-it-works" aria-labelledby="how-title"><h2 id="how-title">Uitgangspunten</h2><p>Bij één baby is het wettelijke verlof minimaal 16 weken; bij een meerling minimaal 20 weken. De berekening is een indicatie en kan afwijken van jouw persoonlijke situatie.</p><p class="source-note">Bespreek je planning en eventuele spreiding altijd met je werkgever.</p></section>
   </main>
   <footer class="site-footer">Tools4HR <span aria-hidden="true">·</span> Verlofplanner</footer>
 </body>
