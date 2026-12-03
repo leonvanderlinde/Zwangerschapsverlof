@@ -60,7 +60,7 @@
 
         <section class="form-section" aria-labelledby="roster-title">
           <h2 id="roster-title"><span class="step">2</span> Je weekrooster</h2>
-          <p class="section-copy">Vul je werkuren per dag in. Gebruik een komma of punt voor gedeeltelijke uren: bijvoorbeeld <strong>8,5</strong> of <strong>8.5</strong> voor 8 uur en 30 minuten.</p>
+          <p class="section-copy">Vul je werkuren per dag in. Gebruik een komma of punt voor gedeeltelijke uren: bijvoorbeeld <strong>8,5</strong> of <strong>8.5</strong> voor 8 uur en 30 minuten. Laat een dag leeg om deze als 0 uur te behandelen.</p>
           <div class="roster-grid" id="roster-grid">
             <label class="roster-day"><span>Ma</span><input name="hours-1" type="text" inputmode="decimal" value="8" aria-label="Werkuren maandag"></label>
             <label class="roster-day"><span>Di</span><input name="hours-2" type="text" inputmode="decimal" value="8" aria-label="Werkuren dinsdag"></label>
@@ -74,11 +74,7 @@
 
         <section class="form-section spread-section" aria-labelledby="planning-title">
           <h2 id="planning-title"><span class="step">3</span> Verlofplanning maken</h2>
-          <label class="toggle-row" for="spread-leave">
-            <input id="spread-leave" type="checkbox">
-            <span><strong>Plan je verlof</strong><small>Maak een aanpasbaar dagoverzicht. Je kunt dagen aanpassen of uitsluiten, bijvoorbeeld bij schoolvakanties, en verlofuren over meerdere weken spreiden.</small></span>
-          </label>
-          <p class="legal-hint">De planning is een voorstel. Stem je verlofuren en eventuele spreiding altijd af met je werkgever.</p>
+          <p class="legal-hint">Maak direct je dagplanning met de knop hieronder. Stem je verlofuren af met je werkgever.</p>
         </section>
 
         <p id="form-error" class="form-error" role="alert" hidden></p>
@@ -97,10 +93,13 @@
 
         <div class="planner-heading">
           <div><p class="eyebrow">Dagplanning op basis van je rooster</p><h2>Pas je verlofuren aan</h2></div>
-          <div class="planner-total"><span>Geplande uren</span><strong id="planned-hours-total">0</strong></div>
+          <div class="planner-totals" aria-live="polite">
+            <div class="planner-total"><span>Recht op</span><strong id="entitlement-hours-total">0 uur</strong></div>
+            <div class="planner-total"><span>Gepland</span><strong id="planned-hours-total">0 uur</strong></div>
+            <div class="planner-total remaining-total" id="remaining-hours-total">Alles ingepland</div>
+          </div>
         </div>
-        <p class="planner-help">Vul per dag de verlofuren in (bijvoorbeeld 4,5). Zet op 0 of vink ‘Geen verlof’ aan voor dagen waarop je geen verlof wilt plannen.</p>
-        <div id="unplanned-hours" class="unplanned-hours" role="status" aria-live="polite" hidden></div>
+        <p class="planner-help">Vul per dag de verlofuren in (bijvoorbeeld 4,5). Laat het veld leeg of vul 0 in om geen verlof te plannen. In de eerste 6 weken na de bevalling gelden alleen 0 uur of het standaardrooster.</p>
         <div class="table-wrap">
           <table class="week-table">
             <thead><tr id="plan-head"></tr></thead>
@@ -112,8 +111,8 @@
       </section>
     </section>
 
-    <aside class="notice"><span class="notice-icon" aria-hidden="true">i</span><p><strong>Belangrijk:</strong> deze tool geeft een indicatieve planning en is geen juridisch of UWV-advies. Het wettelijk verlof en de afspraken met je werkgever zijn leidend.</p></aside>
-    <section class="how-it-works" aria-labelledby="how-title"><h2 id="how-title">Uitgangspunten</h2><p>Bij één baby is het wettelijke verlof minimaal 16 weken; bij een meerling minimaal 20 weken. De berekening is een indicatie en kan afwijken van jouw persoonlijke situatie.</p><p class="source-note">Bespreek je planning en eventuele spreiding altijd met je werkgever.</p></section>
+    <aside class="notice"><span class="notice-icon" aria-hidden="true">i</span><p><strong>Belangrijk:</strong> deze tool geeft een indicatieve planning en is geen juridisch of UWV-advies.</p></aside>
+    <section class="how-it-works" aria-labelledby="how-title"><h2 id="how-title">Uitgangspunten</h2><p>Bij één baby is het wettelijke verlof minimaal 16 weken; bij een meerling minimaal 20 weken. Gedeeltelijk verlof kan in de planning vanaf 7 weken na de bevalling tot en met 30 weken na de bevalling.</p></section>
   </main>
   <footer class="site-footer">Tools4HR <span aria-hidden="true">·</span> Verlofplanner</footer>
 </body>
