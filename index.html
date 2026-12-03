@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Bereken en plan je zwangerschaps- en bevallingsverlof op basis van je uitgerekende datum en weekrooster.">
+  <title>Zwangerschapsverlof plannen | Tools4HR</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Tools4HR startpagina"><span class="brand-mark" aria-hidden="true">4</span><span>Tools<span class="brand-accent">4</span>HR</span></a>
+    <span class="header-label">Praktische HR-tools</span>
+  </header>
+  <main id="top" class="page-shell">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">Verlofcalculator &amp; planner</p>
+      <h1 id="page-title">Bereken en plan je zwangerschapsverlof</h1>
+      <p class="intro-copy">Bereken je verlofperiode, zet je weekrooster om naar een dagplanning en pas die aan voor bijvoorbeeld schoolvakanties of een gespreide terugkeer.</p>
+    </section>
+
+    <section class="calculator-card" aria-label="Zwangerschapsverlof plannen">
+      <form id="calculator-form" novalidate>
+        <section class="form-section" aria-labelledby="dates-title">
+          <h2 id="dates-title"><span class="step">1</span> Jouw verlofperiode</h2>
+          <div class="form-grid">
+            <div class="field field-wide">
+              <label for="due-date">Uitgerekende datum</label>
+              <input id="due-date" name="dueDate" type="date" required aria-describedby="due-help">
+              <small id="due-help">De datum op je zwangerschapsverklaring.</small>
+            </div>
+            <fieldset class="field field-wide birth-type">
+              <legend>Verwacht je één baby of een meerling?</legend>
+              <div class="radio-options">
+                <label class="radio-card"><input type="radio" name="birthType" value="single" checked><span>Een baby</span></label>
+                <label class="radio-card"><input type="radio" name="birthType" value="multiple"><span>Een meerling</span></label>
+              </div>
+            </fieldset>
+            <div class="field field-wide">
+              <label for="leave-start">Gewenste start zwangerschapsverlof</label>
+              <input id="leave-start" name="leaveStart" type="date" required aria-describedby="start-help">
+              <small id="start-help">Vul eerst je uitgerekende datum in.</small>
+            </div>
+            <div class="field field-wide">
+              <label for="birth-date">Werkelijke geboortedatum <span class="optional">(optioneel)</span></label>
+              <input id="birth-date" name="birthDate" type="date" aria-describedby="birth-help">
+              <small id="birth-help">Laat leeg zolang je nog niet bent bevallen.</small>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section" aria-labelledby="roster-title">
+          <h2 id="roster-title"><span class="step">2</span> Je weekrooster</h2>
+          <p class="section-copy">Vul per werkdag je gebruikelijke uren in. Laat vrije dagen op 0 staan. Deze uren helpen de planning op jouw rooster af te stemmen.</p>
+          <div class="roster-grid" id="roster-grid">
+            <label class="roster-day"><span>Maandag</span><span class="hours-input"><input name="hours-1" type="number" min="0" max="24" step="0.25" value="8" aria-label="Werkuren maandag"><span>uur</span></span></label>
+            <label class="roster-day"><span>Dinsdag</span><span class="hours-input"><input name="hours-2" type="number" min="0" max="24" step="0.25" value="8" aria-label="Werkuren dinsdag"><span>uur</span></span></label>
+            <label class="roster-day"><span>Woensdag</span><span class="hours-input"><input name="hours-3" type="number" min="0" max="24" step="0.25" value="8" aria-label="Werkuren woensdag"><span>uur</span></span></label>
+            <label class="roster-day"><span>Donderdag</span><span class="hours-input"><input name="hours-4" type="number" min="0" max="24" step="0.25" value="8" aria-label="Werkuren donderdag"><span>uur</span></span></label>
+            <label class="roster-day"><span>Vrijdag</span><span class="hours-input"><input name="hours-5" type="number" min="0" max="24" step="0.25" value="8" aria-label="Werkuren vrijdag"><span>uur</span></span></label>
+            <label class="roster-day"><span>Zaterdag</span><span class="hours-input"><input name="hours-6" type="number" min="0" max="24" step="0.25" value="0" aria-label="Werkuren zaterdag"><span>uur</span></span></label>
+            <label class="roster-day"><span>Zondag</span><span class="hours-input"><input name="hours-0" type="number" min="0" max="24" step="0.25" value="0" aria-label="Werkuren zondag"><span>uur</span></span></label>
+          </div>
+        </section>
+
+        <section class="form-section spread-section" aria-labelledby="spread-title">
+          <h2 id="spread-title"><span class="step">3</span> Gespreid opnemen <span class="optional">(optioneel)</span></h2>
+          <label class="toggle-row" for="spread-leave">
+            <input id="spread-leave" type="checkbox">
+            <span><strong>Plan het laatste deel van het bevallingsverlof gespreid</strong><small>De planner houdt rekening met de eerste 6 weken na de geboorte en verdeelt de resterende 4 weken op basis van je rooster over een periode van maximaal 30 weken.</small></span>
+          </label>
+          <p class="legal-hint">Het gespreid opnemen van het laatste deel gaat in overleg met je werkgever. De planning is een voorstel; stem de afspraken en uren altijd samen af.</p>
+        </section>
+
+        <p id="form-error" class="form-error" role="alert" hidden></p>
+        <button class="calculate-button" type="submit">Maak mijn verlofplanning <span aria-hidden="true">→</span></button>
+      </form>
+
+      <section id="results" class="results" aria-labelledby="results-title" aria-live="polite" hidden>
+        <div class="results-heading"><div><p class="eyebrow">Jouw planning</p><h2 id="results-title">Verlofperiode</h2></div><span id="scenario-label" class="scenario-label"></span></div>
+        <div class="result-grid">
+          <article class="result-item result-primary"><span class="result-label">Start zwangerschapsverlof</span><strong id="result-start"></strong><span id="result-start-note" class="result-note"></span></article>
+          <article class="result-item"><span class="result-label">Bevallingsverlof vanaf</span><strong id="result-maternity-start"></strong><span class="result-note">De dag na de geboorte</span></article>
+          <article class="result-item"><span class="result-label">Laatste verlofdag</span><strong id="result-end"></strong><span class="result-note" id="result-duration"></span></article>
+          <article class="result-item"><span class="result-label">Verwachte eerste werkdag</span><strong id="result-work"></strong><span class="result-note">Indicatie; bij spreiding afhankelijk van afspraken</span></article>
+        </div>
+        <p id="result-explanation" class="result-explanation"></p>
+
+        <div class="planner-heading">
+          <div><p class="eyebrow">Dagplanning op basis van je rooster</p><h2>Pas je geplande verlofuren aan</h2></div>
+          <div class="planner-total"><span>Geplande uren</span><strong id="planned-hours-total">0</strong></div>
+        </div>
+        <p class="planner-help">Pas de uren per werkdag aan. Zet een dag op 0 of vink ‘Geen verlof plannen’ aan voor bijvoorbeeld een schoolvakantie. Dit wijzigt de roosterplanning, niet automatisch de wettelijke verlofdata.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Datum</th><th scope="col">Dag</th><th scope="col">Rooster</th><th scope="col">Verlofuren</th><th scope="col">Geen verlof plannen</th></tr></thead>
+            <tbody id="plan-rows"></tbody>
+          </table>
+        </div>
+        <p id="planner-empty" class="planner-empty" hidden>Er zijn geen werkdagen in deze periode volgens het ingevulde rooster.</p>
+        <p class="result-explanation">Je kunt de aangepaste planning afdrukken via de afdrukfunctie van je browser. Controleer afspraken over verlofuren en feest-/schoolvakantiedagen met je werkgever of HR.</p>
+      </section>
+    </section>
+
+    <aside class="notice"><span class="notice-icon" aria-hidden="true">i</span><p><strong>Belangrijk:</strong> deze tool geeft een indicatieve planning en is geen juridisch of UWV-advies. Het wettelijke verlof wordt in kalenderweken berekend; roosteruren en schoolvakanties veranderen de wettelijke begin- en einddatum niet. Controleer jouw situatie bij je werkgever of het <a href="https://www.uwv.nl/nl/zwangerschapsverlof-bevallingsverlof" target="_blank" rel="noreferrer">UWV</a>.</p></aside>
+    <section class="how-it-works" aria-labelledby="how-title"><h2 id="how-title">Uitgangspunten</h2><p>Bij één baby is het wettelijke verlof minimaal 16 weken; bij een meerling minimaal 20 weken. De startperiode hangt af van de uitgerekende datum en het aantal kinderen. De werkelijke geboortedatum kan de planning beïnvloeden. De dagplanning toont alleen werkdagen uit je opgegeven rooster, zodat je deze zelf kunt aanpassen.</p><p class="source-note">Lees ook: <a href="https://www.rijksoverheid.nl/onderwerpen/zwangerschapsverlof-en-bevallingsverlof/zwangerschapsverlof-en-bevallingsverlof-berekenen" target="_blank" rel="noreferrer">Rijksoverheid — verlof berekenen</a> en <a href="https://www.uwv.nl/nl/zwangerschapsverlof-bevallingsverlof/zwangerschapsverlof-bevallingsverlof-berekenen" target="_blank" rel="noreferrer">UWV — duur van het verlof</a>.</p></section>
+  </main>
+  <footer class="site-footer">Tools4HR <span aria-hidden="true">·</span> HR-tools die voor je rekenen</footer>
+</body>
+</html>
