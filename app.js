@@ -63,8 +63,13 @@ function getLeaveDates({ dueDate, plannedStart, actualBirth, rules }) {
   const prenatalDays = Math.max(0, daysBetween(plannedStart, birthDate));
   const maternityDays = Math.max(rules.minimumAfter, rules.minimumTotal - prenatalDays);
   const maternityStart = addDays(birthDate, 1);
-  const lastLeaveDay = addDays(birthDate, maternityDays);
-  return { birthDate, effectiveStart, prenatalDays, maternityDays, maternityStart, lastLeaveDay };
+  // If birth is later than expected, extend the leave by the same number of
+  // calendar days. The added dates are then counted using the normal roster
+  // in createPlanningRows (e.g. a Tuesday due date and Friday birth adds the
+  // Wednesday, Thursday and Friday roster hours at the end of the plan).
+  const lateBirthDays = actualBirth && actualBirth > dueDate ? daysBetween(dueDate, actualBirth) : 0;
+  const lastLeaveDay = addDays(birthDate, maternityDays + lateBirthDays);
+  return { birthDate, effectiveStart, prenatalDays, maternityDays: maternityDays + lateBirthDays, maternityStart, lastLeaveDay };
 }
 function createPlanningRows({ dates, roster }) {
   const partialStart = addDays(dates.birthDate, 49);
@@ -216,7 +221,9 @@ function renderResults(data) {
   const extraDays = totalDays % 7;
   document.querySelector('#scenario-label').textContent = actualBirth ? 'Werkelijke geboortedatum' : 'Op basis van uitgerekende datum';
   document.querySelector('#result-start').textContent = formatDate(dates.effectiveStart);
-  document.querySelector('#result-start-note').textContent = dates.effectiveStart.getTime() !== plannedStart.getTime() ? 'De geboorte is vóór je gekozen startdatum; de planning begint op de geboortedatum.' : 'Je gekozen startdatum';
+  document.querySelector('#result-start-note').textContent = dates.effectiveStart.getTime() !== plannedStart.getTime()
+    ? 'De geboorte is vóór je gekozen startdatum; de planning begint op de geboortedatum.'
+    : 'Volgens de gekozen startdatum.';
   document.querySelector('#result-maternity-start').textContent = formatDate(dates.maternityStart);
   document.querySelector('#result-duration').textContent = `${totalWeeks} weken${extraDays ? ` en ${extraDays} dagen` : ''} wettelijke periode (indicatie)`;
   let explanation = rules.multiple ? 'Voor een meerling is gerekend met minimaal 20 weken verlof.' : 'Voor één baby is gerekend met minimaal 16 weken verlof.';
