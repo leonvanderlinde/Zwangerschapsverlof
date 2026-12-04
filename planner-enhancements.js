@@ -7,10 +7,6 @@
     return new Date(Date.UTC(year, month - 1, day));
   }
 
-  function addDays(date, days) {
-    return new Date(date.getTime() + days * DAY_MS);
-  }
-
   function todayUtc() {
     const now = new Date();
     return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
@@ -25,17 +21,20 @@
   }
 
   function updateBranding() {
-    let favicon = document.querySelector('link[rel~="icon"]');
+    const faviconUrl = 'https://www.tools4hr.nl/favicon.svg';
+    let favicon = document.querySelector('link[rel="icon"]');
     if (!favicon) {
       favicon = document.createElement('link');
       favicon.rel = 'icon';
       document.head.append(favicon);
     }
     favicon.type = 'image/svg+xml';
-    favicon.href = 'https://www.tools4hr.nl/favicon.svg';
+    favicon.href = faviconUrl;
 
     const brand = document.querySelector('.site-header .brand');
     if (!brand) return;
+
+    // Match the horizontal logo from the Tools4HR homepage.
     brand.href = 'https://www.tools4hr.nl/';
     brand.setAttribute('aria-label', 'Tools4HR – naar de homepage');
     brand.style.width = 'min(100%, 650px)';
@@ -62,27 +61,6 @@
 
     const header = document.querySelector('.site-header');
     if (header) header.style.justifyContent = 'center';
-  }
-
-  // Keep the existing leave-period calculation, but extend its calculated end
-  // by every day between the expected and actual birth dates. Planning rows
-  // use the standard roster for those added days, so the entitlement total
-  // gains exactly the roster hours that fall in the extension.
-  const originalGetLeaveDates = window.getLeaveDates;
-  if (typeof originalGetLeaveDates === 'function') {
-    window.getLeaveDates = function getLeaveDatesWithLateBirthExtension(data) {
-      const dates = originalGetLeaveDates(data);
-      if (!data.actualBirth || data.actualBirth <= data.dueDate) return dates;
-
-      const expectedDates = originalGetLeaveDates({
-        ...data,
-        actualBirth: null,
-      });
-      const lateDays = Math.round((data.actualBirth.getTime() - data.dueDate.getTime()) / DAY_MS);
-      dates.lastLeaveDay = addDays(expectedDates.lastLeaveDay, lateDays);
-      dates.maternityDays = Math.round((dates.lastLeaveDay.getTime() - dates.birthDate.getTime()) / DAY_MS);
-      return dates;
-    };
   }
 
   function updateDueDateWarning() {
@@ -129,15 +107,7 @@
         document.querySelectorAll('#roster-grid input').forEach((input) => {
           if (input.value.trim() === '') input.value = '0';
         });
-
-        const dueDate = parseDate(document.querySelector('#due-date')?.value);
-        const birthDate = parseDate(document.querySelector('#birth-date')?.value);
-        const explanation = document.querySelector('#result-explanation');
-        if (!explanation) return;
-        const note = ' De extra dagen na de uitgerekende datum zijn meegenomen in het urenrecht op basis van je weekrooster.';
-        explanation.textContent = explanation.textContent.replace(note, '');
-        if (dueDate && birthDate && birthDate > dueDate) explanation.textContent += note;
-      });
+      }, true);
     }
   }
 
