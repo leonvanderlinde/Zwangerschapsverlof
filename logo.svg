@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 180" role="img" aria-labelledby="logo-title logo-description">
+  <title id="logo-title">Tools4HR</title>
+  <desc id="logo-description">HR- en Payrolltools voor onderwijs en kinderopvang</desc>
+  <defs>
+    <linearGradient id="greenGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2E7D32"/>
+      <stop offset="100%" stop-color="#1B5E20"/>
+    </linearGradient>
+  </defs>
+  <circle cx="90" cy="90" r="70" fill="url(#greenGradient)"/>
+  <rect x="55" y="95" width="12" height="25" fill="#fff"/>
+  <rect x="78" y="75" width="12" height="45" fill="#fff"/>
+  <rect x="101" y="60" width="12" height="60" fill="#fff"/>
+  <rect x="124" y="45" width="12" height="75" fill="#fff"/>
+  <path d="M52 82 78 106 130 54" fill="none" stroke="#A5D6A7" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="190" y="88" font-family="Segoe UI, Arial, sans-serif" font-size="56" font-weight="700" fill="#1B5E20">Tools4HR</text>
+  <text x="192" y="122" font-family="Segoe UI, Arial, sans-serif" font-size="20" fill="#607D8B">HR- en Payrolltools voor onderwijs en kinderopvang</text>
+</svg>
