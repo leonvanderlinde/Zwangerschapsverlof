@@ -24,30 +24,6 @@
     return target;
   }
 
-  // When the birth is late, extend the otherwise applicable end date by the
-  // number of days between the due date and the actual birth date. The planner
-  // then counts the standard roster hours on those added leave dates.
-  const originalGetLeaveDates = window.getLeaveDates;
-  if (typeof originalGetLeaveDates === 'function') {
-    window.getLeaveDates = function getLeaveDatesWithLateBirthExtension(data) {
-      const dates = originalGetLeaveDates(data);
-      if (!data.actualBirth || data.actualBirth <= data.dueDate) return dates;
-
-      const lateDays = Math.round((data.actualBirth.getTime() - data.dueDate.getTime()) / DAY_MS);
-      const baselineEndByMinimumAfter = addDays(data.dueDate, data.rules.minimumAfter);
-      const baselineEndByTotal = addDays(data.plannedStart, data.rules.minimumTotal);
-      const baselineEnd = baselineEndByMinimumAfter > baselineEndByTotal
-        ? baselineEndByMinimumAfter
-        : baselineEndByTotal;
-      const extendedEnd = addDays(baselineEnd, lateDays);
-      const minimumAfterBirth = addDays(data.actualBirth, data.rules.minimumAfter);
-
-      dates.lastLeaveDay = extendedEnd > minimumAfterBirth ? extendedEnd : minimumAfterBirth;
-      dates.maternityDays = Math.round((dates.lastLeaveDay.getTime() - dates.birthDate.getTime()) / DAY_MS);
-      return dates;
-    };
-  }
-
   function updateBranding() {
     let favicon = document.querySelector('link[rel~="icon"]');
     if (!favicon) {
@@ -62,11 +38,12 @@
     if (!brand) return;
     brand.href = 'https://www.tools4hr.nl/';
     brand.setAttribute('aria-label', 'Tools4HR – naar de homepage');
-    brand.style.width = '100%';
-    brand.style.justifyContent = 'center';
+    brand.style.width = 'min(100%, 650px)';
+    brand.style.display = 'block';
+    brand.style.margin = '0 auto';
     brand.style.gap = '0';
     brand.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 180" role="img" aria-label="Tools4HR — HR- en Payrolltools voor onderwijs en kinderopvang" style="display:block;width:min(100%,650px);height:auto">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 180" role="img" aria-label="Tools4HR — HR- en Payrolltools voor onderwijs en kinderopvang" style="display:block;width:100%;height:auto">
         <defs>
           <linearGradient id="greenGradient" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stop-color="#2E7D32"/>
@@ -85,6 +62,27 @@
 
     const header = document.querySelector('.site-header');
     if (header) header.style.justifyContent = 'center';
+  }
+
+  // Keep the existing leave-period calculation, but extend its calculated end
+  // by every day between the expected and actual birth dates. Planning rows
+  // use the standard roster for those added days, so the entitlement total
+  // gains exactly the roster hours that fall in the extension.
+  const originalGetLeaveDates = window.getLeaveDates;
+  if (typeof originalGetLeaveDates === 'function') {
+    window.getLeaveDates = function getLeaveDatesWithLateBirthExtension(data) {
+      const dates = originalGetLeaveDates(data);
+      if (!data.actualBirth || data.actualBirth <= data.dueDate) return dates;
+
+      const expectedDates = originalGetLeaveDates({
+        ...data,
+        actualBirth: null,
+      });
+      const lateDays = Math.round((data.actualBirth.getTime() - data.dueDate.getTime()) / DAY_MS);
+      dates.lastLeaveDay = addDays(expectedDates.lastLeaveDay, lateDays);
+      dates.maternityDays = Math.round((dates.lastLeaveDay.getTime() - dates.birthDate.getTime()) / DAY_MS);
+      return dates;
+    };
   }
 
   function updateDueDateWarning() {
@@ -136,7 +134,7 @@
         const birthDate = parseDate(document.querySelector('#birth-date')?.value);
         const explanation = document.querySelector('#result-explanation');
         if (!explanation) return;
-        const note = ' De extra verlofdagen tellen mee volgens je ingevulde weekrooster.';
+        const note = ' De extra dagen na de uitgerekende datum zijn meegenomen in het urenrecht op basis van je weekrooster.';
         explanation.textContent = explanation.textContent.replace(note, '');
         if (dueDate && birthDate && birthDate > dueDate) explanation.textContent += note;
       });
