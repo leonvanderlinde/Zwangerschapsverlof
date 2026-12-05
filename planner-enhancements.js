@@ -75,8 +75,23 @@
     }
   }
 
+  function updatePlanner() {
+    const help = document.querySelector('.planner-help');
+    if (help && !help.dataset.compensationNoteAdded) {
+      help.textContent = `${help.textContent.trim()} Het op 0 zetten van een verlofdag mag alleen als je, volgens jouw cao, recht hebt op compensatie van vakantieverlof tijdens je zwangerschapsverlof. Dit geldt bijvoorbeeld voor de schoolvakanties voor onderwijspersoneel.`;
+      help.dataset.compensationNoteAdded = 'true';
+    }
+
+    const planRows = document.querySelector('#plan-rows');
+    if (!planRows) return;
+    const removeRosterHours = () => planRows.querySelectorAll('.roster-hours').forEach((label) => label.remove());
+    removeRosterHours();
+    new MutationObserver(removeRosterHours).observe(planRows, { childList: true, subtree: true });
+  }
+
   function initialise() {
     updateBranding();
+    updatePlanner();
 
     document.querySelectorAll('#roster-grid input').forEach((input) => {
       input.addEventListener('change', () => {
