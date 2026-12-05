@@ -60,16 +60,15 @@ function getRoster() {
 function getLeaveDates({ dueDate, plannedStart, actualBirth, rules }) {
   const birthDate = actualBirth || dueDate;
   const effectiveStart = plannedStart > birthDate ? birthDate : plannedStart;
-  const prenatalDays = Math.max(0, daysBetween(plannedStart, birthDate));
+  // Count prenatal leave only up to the expected due date. If birth is late,
+  // the dates between the due date and birth extend the leave automatically
+  // because the postpartum period starts from the actual birth date.
+  const prenatalEnd = birthDate > dueDate ? dueDate : birthDate;
+  const prenatalDays = Math.max(0, daysBetween(plannedStart, prenatalEnd));
   const maternityDays = Math.max(rules.minimumAfter, rules.minimumTotal - prenatalDays);
   const maternityStart = addDays(birthDate, 1);
-  // If birth is later than expected, extend the leave by the same number of
-  // calendar days. The added dates are then counted using the normal roster
-  // in createPlanningRows (e.g. a Tuesday due date and Friday birth adds the
-  // Wednesday, Thursday and Friday roster hours at the end of the plan).
-  const lateBirthDays = actualBirth && actualBirth > dueDate ? daysBetween(dueDate, actualBirth) : 0;
-  const lastLeaveDay = addDays(birthDate, maternityDays + lateBirthDays);
-  return { birthDate, effectiveStart, prenatalDays, maternityDays: maternityDays + lateBirthDays, maternityStart, lastLeaveDay };
+  const lastLeaveDay = addDays(birthDate, maternityDays);
+  return { birthDate, effectiveStart, prenatalDays, maternityDays, maternityStart, lastLeaveDay };
 }
 function createPlanningRows({ dates, roster }) {
   const partialStart = addDays(dates.birthDate, 49);
